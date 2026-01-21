@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Microsoft Style To Do Ultimate</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+:root{
+  --bg:#0f172a; --card:#020617; --text:#ffffff;
+  --muted:#cbd5f5; --accent:#6366f1;
+}
+body.light{
+  --bg:#f1f5f9; --card:#ffffff; --text:#020617;
+  --muted:#475569; --accent:#4f46e5;
+}
+
+*{box-sizing:border-box;font-family:Segoe UI,Arial}
+body{margin:0;height:100vh;background:var(--bg);color:var(--text);transition:.3s}
+
+.auth{height:100vh;display:flex;justify-content:center;align-items:center}
+.auth-card{background:var(--card);padding:28px;border-radius:14px;width:320px}
+.auth-card h2{text-align:center}
+.auth-card input{width:100%;padding:10px;margin:8px 0;border-radius:6px;border:none}
+.auth-card button{width:100%;padding:10px;background:var(--accent);border:none;color:#fff;border-radius:6px;cursor:pointer}
+.switch{text-align:center;margin-top:10px;color:var(--muted);cursor:pointer}
+
+.app{display:flex;height:100vh}
+.sidebar{
+  width:260px;background:var(--card);
+  padding:14px;display:flex;flex-direction:column
+}
+.user{margin-bottom:14px}
+.nav button,.filters button{
+  width:100%;background:none;border:none;color:var(--muted);
+  padding:10px;text-align:left;border-radius:8px;cursor:pointer
+}
+.nav button.active,.filters button.active,
+.nav button:hover,.filters button:hover{background:rgba(0,0,0,.15)}
+
+.sidebar-footer{
+  margin-top:auto;
+  border-top:1px solid rgba(255,255,255,.1);
+  padding-top:10px;
+}
+.sidebar-footer .clear,
+.sidebar-footer .logout{
+  padding:10px;border-radius:8px;
+  cursor:pointer;text-align:left
+}
+.sidebar-footer .clear{color:#f59e0b}
+.sidebar-footer .logout{color:#ef4444}
+.sidebar-footer .clear:hover{background:rgba(245,158,11,.15)}
+.sidebar-footer .logout:hover{background:rgba(239,68,68,.15)}
+
+.main{flex:1;padding:30px;overflow:auto}
+.header h1{margin:0}
+.header small{color:var(--muted)}
+
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.theme-toggle{background:var(--accent);border:none;color:#fff;padding:6px 12px;border-radius:8px;cursor:pointer}
+
+.add{display:flex;gap:10px;margin:20px 0;flex-wrap:wrap}
+.add input,.add select,.add button{padding:10px;border-radius:6px;border:none}
+.add button{background:var(--accent);color:#fff}
+
+.filters{display:flex;gap:10px;margin-bottom:10px}
+
+li{
+  list-style:none;background:rgba(255,255,255,.08);
+  padding:12px;border-radius:8px;margin-bottom:8px;
+  display:flex;align-items:center;gap:8px;
+  animation:fadeIn .3s ease;cursor:grab
+}
+body.light li{background:rgba(0,0,0,.05)}
+li.done span{text-decoration:line-through;color:var(--muted)}
+
+.priority{padding:3px 6px;border-radius:6px;font-size:12px;color:#fff}
+.low{background:#22c55e}
+.medium{background:#eab308}
+.high{background:#ef4444}
+
+.time{font-size:12px;color:var(--muted)}
+.icon{cursor:pointer}
+
+.calendar-wrap{margin-top:10px}
+.cal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.cal-header button{
+  background:var(--accent);border:none;color:#fff;
+  padding:6px 12px;border-radius:8px;cursor:pointer
+}
+
+.calendar{
+  display:grid;grid-template-columns:repeat(7,1fr);gap:8px
+}
+.day{
+  padding:12px;background:rgba(255,255,255,.08);
+  border-radius:10px;text-align:center;position:relative;cursor:pointer
+}
+body.light .day{background:rgba(0,0,0,.05)}
+.day.today{outline:2px solid var(--accent)}
+.badge{
+  position:absolute;bottom:6px;right:6px;
+  background:#22c55e;color:#000;font-size:10px;
+  padding:2px 6px;border-radius:10px
+}
+
+@keyframes fadeIn{
+  from{opacity:0;transform:translateY(10px)}
+  to{opacity:1;transform:translateY(0)}
+}
+</style>
+</head>
+
+<body>
+
+<div id="auth" class="auth">
+  <div class="auth-card">
+    <h2 id="authTitle">Login</h2>
+    <input id="nameInput" placeholder="Name (register only)" style="display:none">
+    <input id="emailInput" placeholder="Email">
+    <input id="passInput" type="password" placeholder="Password">
+    <button onclick="submitAuth()">Submit</button>
+    <div class="switch" onclick="toggleAuth()">Register instead</div>
+  </div>
+</div>
+
+<div id="app" class="app" style="display:none">
+  <div class="sidebar">
+    <div class="user" id="userName"></div>
+
+    <div class="nav">
+      <button class="active" onclick="switchView('myday',this)">☀ My Day</button>
+      <button onclick="switchView('important',this)">⭐ Important</button>
+      <button onclick="switchView('planned',this)">📅 Planned</button>
+      <button onclick="switchView('tasks',this)">📋 Tasks</button>
+      <button onclick="switchView('calendar',this)">🗓 Calendar</button>
+    </div>
+
+    <div class="filters">
+      <button class="active" onclick="setStatus('all',this)">All</button>
+      <button onclick="setStatus('active',this)">Active</button>
+      <button onclick="setStatus('done',this)">Completed</button>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="clear" onclick="clearAllData()">🧹 Clear All Data</div>
+      <div class="logout" onclick="logout()">🚪 Logout</div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="header">
+        <h1 id="title"></h1>
+        <small id="date"></small>
+      </div>
+      <button class="theme-toggle" onclick="toggleTheme()">🌓</button>
+    </div>
+
+    <div class="add" id="addBar">
+      <input id="taskText" placeholder="Add a task">
+      <input id="taskDate" type="date">
+      <input id="taskTime" type="time">
+      <select id="taskPriority">
+        <option value="low">Low</option>
+        <option value="medium" selected>Medium</option>
+        <option value="high">High</option>
+      </select>
+      <button onclick="addTask()">Add</button>
+    </div>
+
+    <ul id="list"></ul>
+
+    <div id="calendarView" class="calendar-wrap" style="display:none">
+      <div class="cal-header">
+        <button onclick="changeMonth(-1)">◀</button>
+        <h2 id="calTitle"></h2>
+        <button onclick="changeMonth(1)">▶</button>
+      </div>
+      <div id="calendarGrid" class="calendar"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+let isLogin=true;
+let users=JSON.parse(localStorage.getItem("users"))||{};
+let session=JSON.parse(localStorage.getItem("session"));
+
+let view="myday";
+let status="all";
+let dragId=null;
+
+let theme=localStorage.getItem("theme")||"dark";
+if(theme==="light") document.body.classList.add("light");
+
+let calMonth=new Date().getMonth();
+let calYear=new Date().getFullYear();
+let selectedDate=null;
+
+function uid(){ return Date.now()+Math.random().toString(16).slice(2); }
+
+function toggleTheme(){
+  document.body.classList.toggle("light");
+  theme=document.body.classList.contains("light")?"light":"dark";
+  localStorage.setItem("theme",theme);
+}
+
+function toggleAuth(){
+  isLogin=!isLogin;
+  authTitle.textContent=isLogin?"Login":"Register";
+  nameInput.style.display=isLogin?"none":"block";
+  document.querySelector(".switch").textContent=isLogin?"Register instead":"Login instead";
+}
+
+function submitAuth(){
+  const name=nameInput.value.trim();
+  const email=emailInput.value.trim();
+  const pass=passInput.value.trim();
+
+  if(isLogin){
+    if(users[email]&&users[email].pass===pass){
+      session=users[email];
+      localStorage.setItem("session",JSON.stringify(session));
+      startApp();
+    } else alert("Invalid login");
+  } else {
+    if(!name||!email||!pass){alert("All fields required");return;}
+    if(users[email]){alert("User exists");return;}
+    users[email]={name,email,pass,tasks:[]};
+    localStorage.setItem("users",JSON.stringify(users));
+    alert("Registered! Login now.");
+    toggleAuth();
+  }
+}
+
+function startApp(){
+  if(!session||!session.email)return;
+  auth.style.display="none";
+  app.style.display="flex";
+  userName.textContent="👤 "+session.name;
+  render();
+  setInterval(checkReminders,60000);
+}
+
+function logout(){
+  localStorage.removeItem("session");
+  location.reload();
+}
+
+function clearAllData(){
+  if(confirm("Are you sure? This will delete ALL tasks and users.")){
+    localStorage.clear();
+    location.reload();
+  }
+}
+
+function addTask(){
+  if(!taskText.value.trim())return;
+  session.tasks.push({
+    id: uid(),
+    text:taskText.value.trim(),
+    done:false,
+    myDay:view==="myday",
+    important:false,
+    due:taskDate.value||"",
+    time:taskTime.value||"",
+    priority:taskPriority.value,
+    notified:false
+  });
+  taskText.value=""; taskDate.value=""; taskTime.value="";
+  save(); render();
+}
+
+function filterTask(t){
+  if(view==="myday")return t.myDay;
+  if(view==="important")return t.important;
+  if(view==="planned")return !!t.due;
+  return true;
+}
+
+function setStatus(s,btn){
+  status=s;
+  document.querySelectorAll(".filters button").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+  render();
+}
+
+function switchView(v,btn){
+  view=v;
+  selectedDate=null;
+  document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+  render();
+}
+
+function render(){
+  list.innerHTML="";
+  calendarView.style.display=view==="calendar"?"block":"none";
+  addBar.style.display=view==="calendar"?"none":"flex";
+
+  title.textContent=document.querySelector(".nav .active").innerText;
+  date.textContent=new Date().toDateString();
+
+  if(view==="calendar"){ renderCalendar(); return; }
+
+  let tasks=session.tasks.filter(filterTask);
+  if(status==="active")tasks=tasks.filter(t=>!t.done);
+  if(status==="done")tasks=tasks.filter(t=>t.done);
+
+  tasks.forEach(t=>{
+    const li=document.createElement("li");
+    li.draggable=true;
+    li.dataset.id=t.id;
+
+    li.ondragstart=()=>{ dragId=t.id; };
+    li.ondragover=e=>e.preventDefault();
+    li.ondrop=()=>{
+      const from=session.tasks.findIndex(x=>x.id===dragId);
+      const to=session.tasks.findIndex(x=>x.id===t.id);
+      if(from>-1 && to>-1){
+        const moved=session.tasks.splice(from,1)[0];
+        session.tasks.splice(to,0,moved);
+        save(); render();
+      }
+    };
+
+    if(t.done)li.classList.add("done");
+
+    const chk=document.createElement("input");
+    chk.type="checkbox"; chk.checked=t.done;
+    chk.onchange=()=>{ t.done=!t.done; save(); render(); };
+
+    const span=document.createElement("span");
+    span.textContent=t.text;
+
+    const pri=document.createElement("span");
+    pri.className="priority "+t.priority;
+    pri.textContent=t.priority.toUpperCase();
+
+    const star=document.createElement("span");
+    star.className="icon";
+    star.textContent=t.important?"⭐":"☆";
+    star.onclick=()=>{ t.important=!t.important; save(); render(); };
+
+    const time=document.createElement("span");
+    time.className="time";
+    time.textContent=t.time?("⏰ "+t.time):"";
+
+    const edit=document.createElement("span");
+    edit.className="icon";
+    edit.textContent="✏️";
+    edit.onclick=()=>{
+      const newText=prompt("Edit task",t.text);
+      if(newText){ t.text=newText; save(); render(); }
+    };
+
+    const del=document.createElement("span");
+    del.className="icon";
+    del.textContent="🗑";
+    del.onclick=()=>{
+      if(confirm("Delete task?")){
+        session.tasks=session.tasks.filter(x=>x.id!==t.id);
+        save(); render();
+      }
+    };
+
+    li.append(chk,span,pri,star,time,edit,del);
+    list.appendChild(li);
+  });
+}
+
+function changeMonth(dir){
+  calMonth+=dir;
+  if(calMonth<0){calMonth=11;calYear--}
+  if(calMonth>11){calMonth=0;calYear++}
+  renderCalendar();
+}
+
+function renderCalendar(){
+  calendarGrid.innerHTML="";
+  const monthNames=["January","February","March","April","May","June","July","August","September","October","November","December"];
+  calTitle.textContent=monthNames[calMonth]+" "+calYear;
+
+  const firstDay=new Date(calYear,calMonth,1).getDay();
+  const days=new Date(calYear,calMonth+1,0).getDate();
+
+  for(let i=0;i<firstDay;i++) calendarGrid.appendChild(document.createElement("div"));
+
+  for(let d=1;d<=days;d++){
+    const dayDiv=document.createElement("div");
+    dayDiv.className="day";
+    dayDiv.textContent=d;
+
+    const dateStr=`${calYear}-${String(calMonth+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+    const todayStr=new Date().toISOString().slice(0,10);
+    if(dateStr===todayStr) dayDiv.classList.add("today");
+
+    const dayTasks=session.tasks.filter(t=>t.due===dateStr);
+    if(dayTasks.length){
+      const badge=document.createElement("div");
+      badge.className="badge";
+      badge.textContent=dayTasks.length;
+      dayDiv.appendChild(badge);
+    }
+
+    dayDiv.onclick=()=>{
+      selectedDate=dateStr;
+      view="planned";
+      renderSelectedDateTasks();
+    };
+
+    calendarGrid.appendChild(dayDiv);
+  }
+}
+
+function renderSelectedDateTasks(){
+  list.innerHTML="";
+  title.textContent="Tasks on "+selectedDate;
+  date.textContent="";
+
+  const tasks=session.tasks.filter(t=>t.due===selectedDate);
+  if(!tasks.length){
+    list.innerHTML="<p>No tasks for this day</p>";
+    return;
+  }
+
+  tasks.forEach(t=>{
+    const li=document.createElement("li");
+    if(t.done)li.classList.add("done");
+
+    const chk=document.createElement("input");
+    chk.type="checkbox"; chk.checked=t.done;
+    chk.onchange=()=>{ t.done=!t.done; save(); renderSelectedDateTasks(); };
+
+    const span=document.createElement("span");
+    span.textContent=t.text;
+
+    const time=document.createElement("span");
+    time.className="time";
+    time.textContent=t.time?("⏰ "+t.time):"";
+
+    li.append(chk,span,time);
+    list.appendChild(li);
+  });
+}
+
+function checkReminders(){
+  const now=new Date();
+  session.tasks.forEach(t=>{
+    if(t.due && t.time && !t.notified){
+      const taskTime=new Date(t.due+"T"+t.time);
+      if(now >= taskTime){
+        alert("Reminder: "+t.text);
+        t.notified=true;
+        save();
+      }
+    }
+  });
+}
+
+function save(){
+  users[session.email]=session;
+  localStorage.setItem("users",JSON.stringify(users));
+  localStorage.setItem("session",JSON.stringify(session));
+}
+
+if(session && session.email) startApp();
+</script>
+
+</body>
+</html>
